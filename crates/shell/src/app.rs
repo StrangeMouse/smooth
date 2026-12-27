@@ -210,6 +210,7 @@ pub struct App {
     said: (String, Instant),
     /// How many times in a row the screens could not be set up.
     failed: u32,
+    pub tray_hover: tray::Hover,
     pub tray_click: Option<(usize, Instant)>,
     /// Apps being started, how many windows each had before, and how many hops are left.
     starting: Vec<(String, usize, u32)>,
@@ -316,6 +317,7 @@ impl App {
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
+            tray_hover: tray::Hover::default(),
             tray_click: None,
             starting: vec![],
             switch_all: vec![],
@@ -1230,6 +1232,7 @@ impl App {
         }
     }
     fn build(&mut self) -> Result<()> {
+        self.tray_hover.clear();
         self.screens.clear();
         for m in self.monitors() {
             self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
@@ -1339,6 +1342,7 @@ impl App {
         } else if on {
             tray::stop();
             taskbar::give_back(Duration::ZERO);
+            self.tray_hover.clear();
             self.st.tray.clear();
         }
         self.reserve();
@@ -1947,6 +1951,7 @@ impl App {
                     icons.insert(format!("tray:{i}"), b);
                 }
                 drop(icons);
+                self.tray_hover.retain(&v);
                 self.st.tray = v;
                 self.dirty |= topic::TRAY;
             }
@@ -2220,6 +2225,7 @@ impl App {
         audio::stop_listening();
         keys::stop();
         tray::stop();
+        self.tray_hover.clear();
         self.screens.clear();
         if !self.run.trial {
             taskbar::give_back(Duration::from_secs(2));
