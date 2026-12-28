@@ -291,7 +291,15 @@ impl App {
         self.hide_tip();
         // Whoever has just called the bar is still looking for something, not pointing at it.
         let calling = self.revealed.is_some() && self.screens.iter().any(|s| self.at_edge(s));
-        let rest = if calling { 1000 } else { 450 };
+        // A program with its own popup may add a delay of its own.
+        let own = matches!(&spot, Some((Act::Tray(i), _)) if self.st.tray.get(*i).is_some_and(|t| t.own_popup()));
+        let rest = if calling {
+            1000
+        } else if own {
+            50
+        } else {
+            450
+        };
         let windows = match &spot {
             Some((Act::App(id), _)) if matches!(hit, Some((_, Slot::Bar(_), _))) => self.st.tasks.iter().find(|t| t.id == *id).filter(|t| !t.windows.is_empty()).map(|t| t.id.clone()),
             _ => None,
@@ -344,8 +352,11 @@ impl App {
         if matches!(s.act, Act::Open(What::Shot)) && self.shown.panel.is_none() {
             return self.open_soft(What::Shot, mon, r);
         }
-        if matches!(s.act, Act::Tray(_)) {
+        if let Act::Tray(i) = &s.act {
             self.tray_hover.open();
+            if self.st.tray.get(*i).is_some_and(|t| t.own_popup()) {
+                return;
+            }
         }
         if let Some(t) = s.tip.filter(|t| !t.is_empty()) {
             if self.soft {
