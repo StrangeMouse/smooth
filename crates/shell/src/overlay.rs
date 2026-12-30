@@ -746,7 +746,7 @@ impl Overlay {
             }
         }
         let popover = floating(&panel, false);
-        let grows = if popover.as_ref().is_some_and(|p| centred(st, &p.what)) { (0.5, 0.5) } else { grow };
+        let grows = if popover.as_ref().is_some_and(|p| centred(st, &p.what)) { (0.5, 0.0) } else { grow };
         let slots = [
             (&mut self.pop, popover, grows),
             (&mut self.sheet, sheet, if at_bar { grow } else { (0.5, 0.5) }),
