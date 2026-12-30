@@ -118,6 +118,14 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
 fn centred(st: &State, w: &What) -> bool {
     *w == What::Start && st.cfg.search.start_at == StartAt::Middle
 }
+/// A centred Start keeps its top edge fixed while its height changes.
+fn popover_anchor(st: &State, w: &What, grow: (f32, f32)) -> (f32, f32) {
+    if centred(st, w) {
+        (0.5, 0.0)
+    } else {
+        grow
+    }
+}
 pub fn in_the_middle(w: &What) -> bool {
     matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher)
 }
@@ -746,7 +754,7 @@ impl Overlay {
             }
         }
         let popover = floating(&panel, false);
-        let grows = if popover.as_ref().is_some_and(|p| centred(st, &p.what)) { (0.5, 0.0) } else { grow };
+        let grows = popover.as_ref().map_or(grow, |p| popover_anchor(st, &p.what, grow));
         let slots = [
             (&mut self.pop, popover, grows),
             (&mut self.sheet, sheet, if at_bar { grow } else { (0.5, 0.5) }),
@@ -1658,6 +1666,24 @@ mod tests {
                 assert_eq!(floats(&st, &What::Home), floating, "the others do not care");
             }
         }
+    }
+    #[test]
+    fn centered_start_resize_keeps_its_top_center_anchored() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let grow = (0.0, 1.0);
+        st.cfg.search.start_at = StartAt::Middle;
+        let anchor = popover_anchor(&st, &What::Start, grow);
+        assert_eq!(anchor, (0.5, 0.0));
+        assert_eq!(popover_anchor(&st, &What::Home, grow), grow, "other panels keep their anchor");
+
+        let (small, large) = (rect(100.0, 60.0, 640.0, 400.0), rect(20.0, 60.0, 800.0, 560.0));
+        let point = |r: Rect| (r.x + r.w * anchor.0, r.y + r.h * anchor.1);
+        assert_eq!(point(small), point(large), "resizing preserves the top-center anchor point");
+        assert_ne!(small.h, large.h);
+
+        st.cfg.search.start_at = StartAt::Button;
+        assert_eq!(popover_anchor(&st, &What::Start, grow), grow, "Start elsewhere keeps its anchor");
     }
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {
