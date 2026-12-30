@@ -531,8 +531,16 @@ impl App {
             Some((Act::App(id), _)) => hit.filter(|h| matches!(h.1, Slot::Bar(_))).and_then(|h| self.index(h.0)).filter(|n| self.st.previewed(id, self.screens[*n].m.id)).map(|_| id.clone()),
             _ => None,
         };
+        // A program with its own popup may add a delay of its own.
+        let own = matches!(&spot, Some((Act::Tray(i), _)) if self.st.tray.get(*i).is_some_and(|t| t.own_popup()));
         // The pictures of its windows are what one points at an app for.
-        let rest = if calling { 1000 } else { [450, 250][windows.is_some() as usize] };
+        let rest = if calling {
+            1000
+        } else if own {
+            50
+        } else {
+            [450, 250][windows.is_some() as usize]
+        };
         if self.soft {
             let over_it = matches!(hit, Some((_, s, _)) if s == Slot::Pop || matches!(s, Slot::Bar(i) if self.panel().and_then(crate::overlay::panel_owner) == Some(i)));
             match (&windows, self.panel()) {
@@ -612,8 +620,11 @@ impl App {
         if matches!(s.act, Act::Open(What::Shot)) && self.shown.panel.is_none() {
             return self.open_soft(What::Shot, mon, r);
         }
-        if matches!(s.act, Act::Tray(_)) {
+        if let Act::Tray(i) = &s.act {
             self.tray_hover.rest();
+            if self.st.tray.get(*i).is_some_and(|t| t.own_popup()) {
+                return;
+            }
         }
         // An open panel says more than the bubble of an island, which would lie on top of it. One that has grown out of its
         // island is in the place of that, and what is in it still has something to say.

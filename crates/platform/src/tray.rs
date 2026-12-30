@@ -30,6 +30,7 @@ pub struct Icon {
     pub hidden: bool,
     callback: u32,
     version: u32,
+    show_tip: bool,
 }
 
 impl Icon {
@@ -40,6 +41,10 @@ impl Icon {
     /// Volume, network, battery and notifications, which Windows itself puts there.
     pub fn of_windows(&self) -> bool {
         (0x7820_AE73..=0x7820_AE76).contains(&(self.guid as u32))
+    }
+
+    pub fn own_popup(&self) -> bool {
+        self.version >= 4 && !self.show_tip && self.callback != 0
     }
 
     fn matches(&self, guid: u128, hwnd: isize, uid: u32) -> bool {
@@ -225,6 +230,7 @@ fn apply(list: &mut Vec<Icon>, r: &Request, image: impl Fn(isize) -> Option<Pixe
             }
             if r.flags & NIF_TIP.0 != 0 {
                 o.tip = r.tip.clone();
+                o.show_tip = r.flags & NIF_SHOWTIP.0 != 0;
             }
             if r.flags & NIF_ICON.0 != 0 {
                 // No picture is one half of blinking. The icon keeps its place until the other half comes.
